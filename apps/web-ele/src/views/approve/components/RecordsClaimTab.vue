@@ -27,13 +27,11 @@ const props = defineProps<{
 
 const { t } = useI18n();
 
-// ─── 组织级报销导出（全员，支持按员工 / 分组方式筛选） ──────────────────────────
+// ─── 组织级报销导出（全员，支持按分组方式筛选） ──────────────────────────────
 const {
   loading: orgExportLoading,
   canOrgExport,
-  orgExportEmployeeOptions,
   orgExportGroup,
-  orgExportEmployee,
   onOrgExport,
 } = useOrgExport();
 
@@ -176,20 +174,6 @@ watch(tableColumns, () => {
   >
     <template #toolbar-tools>
       <template v-if="canOrgExport">
-        <span
-          class="text-sm text-muted-foreground"
-          :title="t('page.claim.exportEmployee.hint')"
-        >
-          {{ t('page.claim.exportEmployee.label') }}
-        </span>
-        <ElSelect v-model="orgExportEmployee" style="width: 200px" filterable>
-          <ElOption
-            v-for="opt in orgExportEmployeeOptions"
-            :key="opt.value"
-            :label="opt.label"
-            :value="opt.value"
-          />
-        </ElSelect>
         <span
           class="text-sm text-muted-foreground"
           :title="t('page.claim.exportGroup.hint')"

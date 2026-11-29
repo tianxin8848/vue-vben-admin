@@ -1,14 +1,8 @@
-import type { ClaimApi } from '#/api';
-
 import { computed, onMounted, ref } from 'vue';
 
 import { useI18n } from '@vben/locales';
 
-import {
-  exportClaimsApi,
-  getClaimExportEmployeesApi,
-  getUserInfoApi,
-} from '#/api';
+import { exportClaimsApi, getUserInfoApi } from '#/api';
 import { buildTimestampedFileName, saveBlob } from '#/utils/download';
 import { handleActionError, toastError, toastSuccess } from '#/utils/message';
 
@@ -36,10 +30,9 @@ function parseBlobErrorMessage(text: string, fallback: string): string {
 }
 
 /**
- * 组织级报销导出（全员，支持按员工 / 分组方式筛选）。
+ * 组织级报销导出（全员导出，支持按分组方式筛选）。
  * - 仅当具备 claim_management / claim_org_export 查看权限且非内置 admin 时，canOrgExport 为真
- * - 员工下拉来自 GET /claims/export/employees（仅出现在已通过报销里的员工）
- * - 导出：GET /claims/export?group=...&employee_id=...（省略 employee_id = 全员）
+ * - 导出：GET /claims/export?group=...（后端导出全部已通过报销）
  */
 export function useOrgExport() {
   const { t } = useI18n();
@@ -62,25 +55,10 @@ export function useOrgExport() {
     );
   });
 
-  // ─── 可选员工（仅出现在已通过报销里的员工） ────────────────────────────────
-  const exportEmployees = ref<ClaimApi.ClaimExportEmployee[]>([]);
-
   // ─── 筛选状态 ──────────────────────────────────────────────────────────────
   const orgExportGroup = ref<'month' | 'person_month'>('month');
-  const orgExportEmployee = ref('');
 
-  const orgExportEmployeeOptions = computed(() => [
-    { label: t('page.claim.exportEmployee.all'), value: '' },
-    ...exportEmployees.value.map((person) => ({
-      label:
-        person.username && person.username !== person.name
-          ? `${person.name} / ${person.username}`
-          : person.name,
-      value: person.id,
-    })),
-  ]);
-
-  async function loadPermissionAndEmployees() {
+  async function loadPermissions() {
     try {
       const user = await getUserInfoApi();
       isAdmin.value = (user.roles ?? []).includes('admin');
@@ -92,29 +70,16 @@ export function useOrgExport() {
       isAdmin.value = false;
       modulePermissions.value = [];
     }
-    if (!canOrgExport.value) {
-      exportEmployees.value = [];
-      return;
-    }
-    try {
-      exportEmployees.value = await getClaimExportEmployeesApi();
-    } catch {
-      exportEmployees.value = [];
-    }
   }
 
   /**
    * 导出组织级报销 Excel（跨员工，仅已通过）。
    * @param group 'month' → 每提交月一个 sheet；'person_month' → 每员工+提交月一个 sheet
-   * @param employeeIds 可选，限定员工（可多个）；省略则导出全员
    */
-  async function handleOrgExport(
-    group: 'month' | 'person_month',
-    employeeIds?: string[],
-  ) {
+  async function handleOrgExport(group: 'month' | 'person_month') {
     loading.value = true;
     try {
-      const blob = await exportClaimsApi(group, employeeIds);
+      const blob = await exportClaimsApi(group);
       if (isJsonBlob(blob)) {
         const text = await blob.text();
         toastError(
@@ -140,20 +105,15 @@ export function useOrgExport() {
   }
 
   async function onOrgExport() {
-    await handleOrgExport(
-      orgExportGroup.value,
-      orgExportEmployee.value ? [orgExportEmployee.value] : undefined,
-    );
+    await handleOrgExport(orgExportGroup.value);
   }
 
-  onMounted(loadPermissionAndEmployees);
+  onMounted(loadPermissions);
 
   return {
     loading,
     canOrgExport,
-    orgExportEmployeeOptions,
     orgExportGroup,
-    orgExportEmployee,
     onOrgExport,
     handleOrgExport,
   };
