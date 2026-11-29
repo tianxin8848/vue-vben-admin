@@ -14,6 +14,7 @@ import {
   updateEmployeeProfileApi,
 } from '#/api';
 import { $t } from '#/locales';
+import { resolveAvatarUrl } from '#/utils/avatar';
 import { handleActionError, toastSuccess, toastWarning } from '#/utils/message';
 
 import {
@@ -61,10 +62,10 @@ export function useEmployeeProfile(employeeId: string) {
   /** 已填写最後工作日 = 已离职，此时不允许通过本表单清空 */
   const isLeaver = computed(() => Boolean(profile.value?.last_working_date));
 
-  /** 头像 URL 固定为 /api/v1/employees/{id}/avatar，用版本号做缓存击穿以便上传后立即刷新 */
+  /** 头像地址由后端返回，统一改写成同源路径，用版本号做缓存击穿以便上传后立即刷新 */
   const avatarVersion = ref(0);
   const avatarSrc = computed(() => {
-    const url = employee.value?.avatar_url || '';
+    const url = resolveAvatarUrl(employee.value?.avatar_url);
     if (!url) {
       return '';
     }

@@ -23,6 +23,7 @@ import {
   updateMyBasicInfoApi,
   updateMyProfileApi,
 } from '#/api';
+import { resolveAvatarUrl } from '#/utils/avatar';
 import { handleActionError, toastSuccess } from '#/utils/message';
 
 import {
@@ -54,7 +55,7 @@ const profileInfo = ref<EmployeeApi.EmployeeProfileResponse | null>(null);
 const tabs = computed(() => buildProfileTabs(t));
 
 const headerUserInfo = computed(() => ({
-  avatar: basicInfo.value?.avatar_url || '',
+  avatar: resolveAvatarUrl(basicInfo.value?.avatar_url),
   realName: basicInfo.value?.chinese_name || basicInfo.value?.full_name || '',
   userId: basicInfo.value?.user_id?.toString() || basicInfo.value?.id || '',
   username: basicInfo.value?.username || '',

@@ -1,6 +1,7 @@
 import type { UserInfo } from '@vben/types';
 
 import { requestClient } from '#/api/request';
+import { resolveAvatarUrl } from '#/utils/avatar';
 
 /**
  * 获取用户信息
@@ -69,7 +70,7 @@ export async function getUserInfoApi(): Promise<
     desc: '',
     homePath: isAdmin ? '/employee/manage' : '/employee',
     token: '',
-    avatar: result.avatar_url || '',
+    avatar: resolveAvatarUrl(result.avatar_url),
     department: result.department,
     position: result.position,
     region: result.region,
