@@ -4,14 +4,13 @@ import type { SearchForm } from '../constants';
 import type { VxeGridProps } from '#/adapter/vxe-table';
 import type { LeaveRequestApi } from '#/api';
 
-import { computed, watch } from 'vue';
+import { computed } from 'vue';
 
 import { useI18n } from '@vben/locales';
 
 import { ElButton, ElTag } from 'element-plus';
 
-import { useVbenVxeGrid } from '#/adapter/vxe-table';
-
+import { useClientPagedGrid } from '../composables/useClientPagedGrid';
 import {
   resolveLeaveTypeLabel,
   sessionLabelMap,
@@ -120,49 +119,10 @@ const tableColumns = computed<
   },
 ]);
 
-const [BasicTable, tableApi] = useVbenVxeGrid<LeaveRequestApi.LeaveRequest>({
-  gridOptions: {
-    id: 'approve-pending-leave',
-    rowConfig: { keyField: 'id' },
-    columns: tableColumns.value,
-    proxyConfig: {
-      enabled: true,
-      ajax: {
-        query: ({
-          page,
-        }: {
-          page: { currentPage: number; pageSize: number };
-        }) => {
-          const { currentPage, pageSize } = page;
-          const filtered = applyFilters();
-          const start = (currentPage - 1) * pageSize;
-          return Promise.resolve({
-            items: filtered.slice(start, start + pageSize),
-            total: filtered.length,
-          });
-        },
-      },
-    },
-    pagerConfig: { pageSize: 10, pageSizes: [10, 20, 50] },
-    toolbarConfig: { custom: true },
-  },
-});
-
-watch(
-  () => [
-    props.data,
-    props.searchForm.keyword,
-    props.searchForm.status,
-    props.searchForm.leave_type,
-    props.searchForm.department,
-    props.searchForm.region,
-  ],
-  () => tableApi.query(),
-  { deep: true },
-);
-
-watch(tableColumns, () => {
-  tableApi.setGridOptions({ columns: tableColumns.value });
+const BasicTable = useClientPagedGrid(props, {
+  id: 'approve-pending-leave',
+  columns: tableColumns,
+  getRows: applyFilters,
 });
 
 function viewDetail(row: any) {

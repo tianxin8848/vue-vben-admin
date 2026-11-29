@@ -3,34 +3,16 @@ import { computed, onMounted, ref } from 'vue';
 import { useI18n } from '@vben/locales';
 
 import { exportClaimsApi, getUserInfoApi } from '#/api';
-import { buildTimestampedFileName, saveBlob } from '#/utils/download';
+import {
+  buildTimestampedFileName,
+  readBlobErrorMessage,
+  saveBlob,
+} from '#/utils/download';
 import { handleActionError, toastError, toastSuccess } from '#/utils/message';
-
-/** 后端出错时会返回 JSON Blob 而非 xlsx，据此判断并走提示分支 */
-function isJsonBlob(blob: Blob): boolean {
-  return !!blob.type && blob.type.includes('application/json');
-}
-
-/** 从 JSON 错误 Blob 文本中提取可读信息（FastAPI detail / message） */
-function parseBlobErrorMessage(text: string, fallback: string): string {
-  try {
-    const errObj = JSON.parse(text);
-    if (errObj?.detail) {
-      if (typeof errObj.detail === 'string') return errObj.detail;
-      if (Array.isArray(errObj.detail) && errObj.detail.length > 0) {
-        return errObj.detail.map((e: any) => e.msg || String(e)).join('; ');
-      }
-    } else if (errObj?.message) {
-      return errObj.message;
-    }
-  } catch {
-    /* ignore parse error */
-  }
-  return fallback;
-}
 
 /**
  * 组织级报销导出（全员导出，支持按分组方式筛选）。
+ * 只供审批记录里的报销 Tab 使用。
  * - 仅当具备 claim_management / claim_org_export 查看权限且非内置 admin 时，canOrgExport 为真
  * - 导出：GET /claims/export?group=...（后端导出全部已通过报销）
  */
@@ -80,11 +62,12 @@ export function useOrgExport() {
     loading.value = true;
     try {
       const blob = await exportClaimsApi(group);
-      if (isJsonBlob(blob)) {
-        const text = await blob.text();
-        toastError(
-          parseBlobErrorMessage(text, t('page.claim.messages.exportFailed')),
-        );
+      const errorMessage = await readBlobErrorMessage(
+        blob,
+        t('page.claim.messages.exportFailed'),
+      );
+      if (errorMessage) {
+        toastError(errorMessage);
         return false;
       }
       const base =
@@ -94,7 +77,7 @@ export function useOrgExport() {
       return true;
     } catch (error) {
       handleActionError(
-        'claim/useOrgExport',
+        'approve/useOrgExport',
         error,
         t('page.claim.messages.exportFailed'),
       );

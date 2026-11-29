@@ -44,3 +44,39 @@ export function buildTimestampedFileName(
   ].join('');
   return `${base}_${stamp}.${extension}`;
 }
+
+/**
+ * 导出接口失败时，后端仍可能以 JSON Blob 返回（responseType 为 blob，拦截器解析不到正文）。
+ * 内容是 JSON 错误体时返回可读文案；是正常文件时返回 null，调用方继续保存。
+ */
+export async function readBlobErrorMessage(
+  blob: Blob,
+  fallback: string,
+): Promise<null | string> {
+  if (!blob.type.includes('application/json')) return null;
+  try {
+    const text = await blob.text();
+    const body = JSON.parse(text) as { detail?: unknown; message?: unknown };
+    if (body.detail) {
+      return formatErrorDetail(body.detail) ?? fallback;
+    }
+    if (typeof body.message === 'string' && body.message) return body.message;
+  } catch {
+    // 空体或非 JSON，用调用方给的兜底文案
+  }
+  return fallback;
+}
+
+function formatErrorDetail(detail: unknown): string | undefined {
+  if (typeof detail === 'string' && detail) return detail;
+  if (!Array.isArray(detail) || detail.length === 0) return undefined;
+  return detail
+    .map((item) => {
+      if (item && typeof item === 'object' && 'msg' in item) {
+        const msg = item.msg;
+        if (typeof msg === 'string' && msg) return msg;
+      }
+      return String(item);
+    })
+    .join('; ');
+}

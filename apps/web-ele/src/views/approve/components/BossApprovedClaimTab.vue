@@ -4,14 +4,13 @@ import type { SearchForm } from '../constants';
 import type { VxeGridProps } from '#/adapter/vxe-table';
 import type { ClaimApi } from '#/api';
 
-import { computed, watch } from 'vue';
+import { computed } from 'vue';
 
 import { useI18n } from '@vben/locales';
 
 import { ElButton, ElTag } from 'element-plus';
 
-import { useVbenVxeGrid } from '#/adapter/vxe-table';
-
+import { useClientPagedGrid } from '../composables/useClientPagedGrid';
 import { statusLabelMap, statusTypeMap } from '../constants';
 
 /**
@@ -110,49 +109,10 @@ const tableColumns = computed<VxeGridProps<ClaimApi.ClaimResponse>['columns']>(
   ],
 );
 
-const [BasicTable, tableApi] = useVbenVxeGrid<ClaimApi.ClaimResponse>({
-  gridOptions: {
-    id: 'approve-boss-approved-claim',
-    rowConfig: { keyField: 'id' },
-    columns: tableColumns.value,
-    proxyConfig: {
-      enabled: true,
-      ajax: {
-        query: ({
-          page,
-        }: {
-          page: { currentPage: number; pageSize: number };
-        }) => {
-          const { currentPage, pageSize } = page;
-          const filtered = applyFilters();
-          const start = (currentPage - 1) * pageSize;
-          return Promise.resolve({
-            items: filtered.slice(start, start + pageSize),
-            total: filtered.length,
-          });
-        },
-      },
-    },
-    pagerConfig: { pageSize: 10, pageSizes: [10, 20, 50] },
-    toolbarConfig: { custom: true },
-  },
-});
-
-watch(
-  () => [
-    props.data,
-    props.searchForm.keyword,
-    props.searchForm.status,
-    props.searchForm.leave_type,
-    props.searchForm.department,
-    props.searchForm.region,
-  ],
-  () => tableApi.query(),
-  { deep: true },
-);
-
-watch(tableColumns, () => {
-  tableApi.setGridOptions({ columns: tableColumns.value });
+const BasicTable = useClientPagedGrid(props, {
+  id: 'approve-boss-approved-claim',
+  columns: tableColumns,
+  getRows: applyFilters,
 });
 </script>
 

@@ -11,7 +11,11 @@ import {
   submitClaimSingleApi,
   withdrawClaimApi,
 } from '#/api';
-import { buildTimestampedFileName, saveBlob } from '#/utils/download';
+import {
+  buildTimestampedFileName,
+  readBlobErrorMessage,
+  saveBlob,
+} from '#/utils/download';
 import {
   handleActionError,
   toastError,
@@ -19,29 +23,6 @@ import {
   toastWarning,
 } from '#/utils/message';
 import { confirmAction, confirmDelete, promptText } from '#/utils/modal';
-
-/** 后端出错时会返回 JSON Blob 而非 xlsx，据此判断并走提示分支 */
-function isJsonBlob(blob: Blob): boolean {
-  return !!blob.type && blob.type.includes('application/json');
-}
-
-/** 从 JSON 错误 Blob 文本中提取可读信息（FastAPI detail / message） */
-function parseBlobErrorMessage(text: string, fallback: string): string {
-  try {
-    const errObj = JSON.parse(text);
-    if (errObj?.detail) {
-      if (typeof errObj.detail === 'string') return errObj.detail;
-      if (Array.isArray(errObj.detail) && errObj.detail.length > 0) {
-        return errObj.detail.map((e: any) => e.msg || String(e)).join('; ');
-      }
-    } else if (errObj?.message) {
-      return errObj.message;
-    }
-  } catch {
-    /* ignore parse error */
-  }
-  return fallback;
-}
 
 export function useClaimActions() {
   const { t } = useI18n();
@@ -169,12 +150,12 @@ export function useClaimActions() {
     loading.value = true;
     try {
       const blob = await exportMyClaimsApi(claimIds);
-      // 处理后端返回的错误信息（JSON 格式的错误 Blob）
-      if (isJsonBlob(blob)) {
-        const text = await blob.text();
-        toastError(
-          parseBlobErrorMessage(text, t('page.claim.messages.exportFailed')),
-        );
+      const errorMessage = await readBlobErrorMessage(
+        blob,
+        t('page.claim.messages.exportFailed'),
+      );
+      if (errorMessage) {
+        toastError(errorMessage);
         return false;
       }
       saveBlob(blob, buildTimestampedFileName('claims', 'xlsx'));
